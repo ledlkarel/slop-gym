@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
-import { Dumbbell, Ruler } from 'lucide-react-native';
+import { Dumbbell, FileInput, Ruler } from 'lucide-react-native';
 import { initialize, saveDraft, settings, startWorkout } from './src/database';
 import type { Plan, Workout } from './src/model';
-import { Chip, color, Header, notify, Page, ui } from './src/ui';
+import { Button, Chip, color, Header, notify, Page, ui } from './src/ui';
+import HevyImport from './src/HevyImportScreen';
 import Home, { WorkoutDetail } from './src/Home';
 import PlanEditor from './src/PlanEditor';
 import Exercises from './src/Exercises';
@@ -20,6 +21,8 @@ const tabs = [
 function Settings({ back }: { back: () => void }) {
   const db = useSQLiteContext();
   const [rest, setRest] = useState(() => settings(db).rest);
+  const [importing, setImporting] = useState(false);
+  if (importing) return <HevyImport back={() => setImporting(false)} />;
   return (
     <Page>
       <Header title="Settings" back={back} />
@@ -36,7 +39,11 @@ function Settings({ back }: { back: () => void }) {
       <Text style={ui.label}>Exercise charts</Text>
       <Text style={ui.detail}>Each point represents one saved workout. Only completed sets count.
         Volume is the sum of weight × reps. For bodyweight movements, enter added weight or 0 kg.</Text>
-      <Text style={ui.detail}>Data stored locally in SQLite.</Text>
+      <View style={{ gap: 10 }}>
+        <Text style={ui.label}>Your data</Text>
+        <Button kind="light" label="Import from Hevy" icon={FileInput} onPress={() => setImporting(true)} />
+        <Text style={ui.detail}>Data stored locally in SQLite.</Text>
+      </View>
     </Page>
   );
 }

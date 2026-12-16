@@ -7,6 +7,8 @@ import {
   exerciseSettings, saveExerciseSettings, exercises,
 } from '../src/database.ts';
 import { bestStats, liveStats, newRecords, parseSet, parseMeasurement } from '../src/model.ts';
+import { parseHevy } from '../src/hevy.ts';
+import { previewHevy, saveHevy } from '../src/hevyImport.ts';
 
 // Run the phone's SQL in an in-memory Node.js database.
 async function database(t) {
@@ -36,6 +38,87 @@ async function database(t) {
 }
 
 const set = (weight, reps, done = true) => ({ weight, reps, done });
+
+const hevyWorkouts = `\uFEFF"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Push, B","2 Jan 2026, 09:00","2 Jan 2026, 09:45","","Bench Press (Barbell)",,"",0,"normal",60,8,,,
+"Push","1 Jan 2026, 09:00","1 Jan 2026, 09:45","Some ""quotes""
+and text","Bench Press (Barbell)",,"",0,"warmup",20,5,,,
+"Push","1 Jan 2026, 09:00","1 Jan 2026, 09:45","","Bench Press (Barbell)",,"",1,"normal",50,6,,,
+"Push","1 Jan 2026, 09:00","1 Jan 2026, 09:45","","Bench Press (Barbell)",,"",2,"normal",50,6,,,
+"Push","1 Jan 2026, 09:00","1 Jan 2026, 09:45","","My own exercise",,"",0,"failure",,15,,,
+"Push","1 Jan 2026, 09:00","1 Jan 2026, 09:45","","Running",,"",0,"normal",,,2,600,`;
+
+test('Hevy preview is read-only and import preserves repeated sets, dates, preferences and draft', async t => {
+  const db = await database(t);
+  const draft = startWorkout(db);
+  saveDraft(db, draft);
+  saveExerciseSettings(db, 'Bench press', { rest: 30, note: 'Local note' });
+  const data = parseHevy(hevyWorkouts.replace('\n', '\r\n'));
+  const preview = previewHevy(db, data);
+  assert.equal(data.skipped, 1);
+  assert.equal(preview.sets, 4);
+  assert.equal(previewHevy(db, data, true).sets, 5);
+  assert.equal(history(db).length, 0);
+  assert.equal(exercises(db).some(e => e.name === 'My own exercise'), false);
+  saveHevy(db, preview);
+  const [last, first] = history(db);
+  assert.equal(first.start, new Date(2026, 0, 1, 9).getTime());
+  assert.equal(first.end - first.start, 45 * 60_000);
+  assert.equal(first.note, 'Some "quotes"\nand text');
+  assert.equal(last.name, 'Push, B');
+  assert.deepEqual(progress(db, 'Bench press').map(p => p.volume), [600, 480]);
+  assert.deepEqual(progress(db, 'Bench press')[1].records, ['maxWeight']);
+  assert.equal(previousSets(db, 'My own exercise')[0].weight, 0);
+  assert.equal(exerciseSettings(db, 'Bench press').note, 'Local note');
+  assert.deepEqual(settings(db).draft, draft);
+  assert.equal(previewHevy(db, data).duplicates, 2);
+  assert.throws(() => saveHevy(db, preview));
+  assert.equal(history(db).length, 2);
+});
+
+test('Hevy workout errors roll back the entire batch including new exercises', async t => {
+  const db = await database(t);
+  db.execSync(`CREATE TRIGGER reject_test BEFORE INSERT ON sets WHEN NEW.reps = 15
+    BEGIN SELECT RAISE(ABORT, 'test failure'); END;`);
+  assert.throws(() => saveHevy(db, previewHevy(db, parseHevy(hevyWorkouts))), /test failure/);
+  assert.equal(history(db).length, 0);
+  assert.equal(exercises(db).some(e => e.name === 'My own exercise'), false);
+});
+
+test('Hevy body measurements use local dates, convert units, average sides and skip duplicates', async t => {
+  const db = await database(t);
+  const data = parseHevy(`date,weight_lbs,left_bicep_in,right_bicep_in,shoulder_cm,fat_percent
+"Sep 5, 2026, 6:10 PM",180,12,14,110,14
+"Sep 5, 2026, 6:10 PM",180,,,,
+"6 Sept. 2026, 08:05",,12,,,`);
+  const preview = previewHevy(db, data);
+  assert.equal(preview.duplicates, 1);
+  assert.deepEqual(data.ignored, ['fat_percent']);
+  saveHevy(db, preview);
+  const entries = measurements(db);
+  assert.equal(entries[0].start, new Date(2026, 8, 5, 18, 10).getTime());
+  assert.deepEqual(entries.map(m => [m.metric, m.value]), [
+    ['Body weight', 81.65], ['Biceps', 33.02], ['Shoulders', 110], ['Biceps', 30.48],
+  ]);
+  assert.equal(previewHevy(db, data).measurements.length, 0);
+});
+
+test('Hevy rejects malformed CSV, invalid dates and negative weights; allows explicit cable matches', async t => {
+  const db = await database(t);
+  assert.throws(() => parseHevy('date,weight_kg\n"1 Jan 2020,80'));
+  assert.throws(() => parseHevy('date,weight_kg\n2025-02-29,81'));
+  assert.throws(() => parseHevy('date,fruit\n2024-01-01,apple'));
+  const data = parseHevy(`title;start_time;end_time;exercise_title;reps;weight_lbs
+Arms;11.12.2025, 08:10;11.12.2025, 08:30;Triceps Extension (Cable);8;100,0
+Arms;11.12.2025, 08:10;11.12.2025, 08:30;Pull Up;5;-10`);
+  assert.equal(data.skipped, 1);
+  const preview = previewHevy(db, data);
+  const target = 'Overhead triceps extension (high pulley)';
+  preview.matches.set('Triceps Extension (Cable)', target);
+  saveHevy(db, preview);
+  assert.equal(previousSets(db, target)[0].weight, 45.359);
+  assert.equal(progress(db, 'Overhead triceps extension (low pulley)').length, 0);
+});
 
 test('Accept decimal commas and zero added weight; reject invalid sets', () => {
   assert.deepEqual(parseSet(set('22,5', '12')), { weight: 22.5, reps: 12 });

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Slop Gym",
     "slug": "slop-gym",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "platforms": [
       "ios",
@@ -11,6 +11,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
+      "buildNumber": "2",
       "bundleIdentifier": "cz.osobni.slopgym",
       "supportsTablet": false,
       "infoPlist": {

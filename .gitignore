@@ -4,3 +4,4 @@ dist/
 ios/
 .DS_Store
 *.log
+import/

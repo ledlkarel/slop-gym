@@ -33,6 +33,34 @@ The Release build includes the code and static 3D exercise illustrations. With
 a free personal team, [Apple's signing rules](https://developer.apple.com/support/compare-memberships/)
 typically require reinstalling over the existing app every seven days.
 
+### Updating an installed copy
+
+Connect and unlock the same iPhone. Use the same Apple signing team and
+`cz.osobni.slopgym` bundle ID. From the project folder run `npm ci` if
+dependencies changed, then `npm run ios` and select the phone. For new
+native modules, install the updated pods (`pod install` from `ios/`) before
+building. Install over the existing app to keep its SQLite data. Do not
+uninstall first. Rebuilding can reuse a still-valid signing profile.
+
+### Importing Hevy history
+
+1. In Hevy, open **Profile → Settings → Export & Import Data → Export Data**.
+   Export workouts or measurements and save the original CSV to Files.
+2. In Slop Gym, open **Workouts → Settings → Import from Hevy → Choose CSV file**.
+   Select one file at a time. Dates are interpreted in the phone's local time.
+3. Check the preview and tap a match to change it. Unmatched exercises are
+   added under Other. Warm-up sets are optional and off by default. Tap
+   **Confirm import** to save the batch in one local transaction.
+
+Repeat imports skip workouts with the same title, start and end, and
+measurements with the same metric, timestamp and value. To change the matches
+or warm-up choice for an imported workout, delete that workout before reimporting.
+Only sets with positive whole reps and nonnegative weight are supported; a
+blank weight is treated as zero. RPE, exercise notes, set types, superset
+groups, distance and timed efforts are not tracked. Measurements use the
+existing chart categories and average paired sides. Pounds and inches are
+converted to kg and cm. CSV files are processed on the device.
+
 ## Using the app
 
 - **Workouts:** start an empty session or tap play beside a plan. Tap a plan's
