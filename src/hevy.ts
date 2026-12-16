@@ -22,14 +22,24 @@ const aliases: Record<string, BuiltIn> = {
   'bench press (barbell)': 'Bench press', 'bench press (dumbbell)': 'Dumbbell press',
   'incline bench press (barbell)': 'Incline bench press', 'incline bench press (dumbbell)': 'Incline dumbbell press',
   'decline bench press (barbell)': 'Decline bench press', 'dumbbell fly (incline)': 'Incline dumbbell fly',
-  'chest fly (dumbbell)': 'Dumbbell fly', 'chest fly (machine)': 'Pec deck',
+  'chest fly (dumbbell)': 'Dumbbell fly', 'butterfly (pec deck)': 'Pec deck',
+  'cable fly crossovers': 'Cable crossover', 'decline push up': 'Decline push-up',
   'chest press (machine)': 'Machine chest press', 'push up': 'Push-up',
   'deadlift (barbell)': 'Deadlift', 'bent over row (barbell)': 'Bent-over row',
+  'bent over row (dumbbell)': 'Bent-over row (dumbbell)',
+  'chest supported incline row (dumbbell)': 'Chest-supported dumbbell row',
+  'chin up (assisted)': 'Chin-up (assisted)', 'chin up (weighted)': 'Chin-up (weighted)',
+  'pull up (assisted)': 'Pull-up (assisted)', 'pull up (band)': 'Pull-up (band)', 'pull up (weighted)': 'Pull-up (weighted)',
+  'lat pulldown - close grip (cable)': 'Close-grip lat pulldown',
+  'reverse grip lat pulldown (cable)': 'Reverse-grip lat pulldown',
+  'seated cable row - bar grip': 'Seated cable row (bar grip)',
   'dumbbell row': 'One-arm dumbbell row', 'lat pulldown (cable)': 'Lat pulldown',
   'seated cable row - v grip (cable)': 'Seated cable row', 'seated row (cable)': 'Seated cable row',
   'straight arm lat pulldown (cable)': 'Straight-arm pulldown', 'shrug (dumbbell)': 'Dumbbell shrug',
   'single arm lat pulldown (cable)': 'Single-arm lat pulldown', 'pull up': 'Pull-up', 'chin up': 'Chin-up',
   'squat (barbell)': 'Barbell squat', 'leg press (machine)': 'Leg press',
+  'leg press horizontal (machine)': 'Horizontal leg press', 'standing leg curls': 'Standing leg curl',
+  'single leg standing calf raise (machine)': 'Single-leg standing calf raise (machine)',
   'romanian deadlift (barbell)': 'Romanian deadlift', 'sumo deadlift (barbell)': 'Sumo deadlift',
   'lunge (dumbbell)': 'Lunge', 'leg extension (machine)': 'Leg extension',
   'lying leg curl (machine)': 'Leg curl', 'seated leg curl (machine)': 'Seated leg curl',
@@ -41,17 +51,22 @@ const aliases: Record<string, BuiltIn> = {
   'lateral raise (dumbbell)': 'Lateral raise', 'lateral raise (cable)': 'Cable lateral raise',
   'front raise (dumbbell)': 'Front raise', 'face pull (cable)': 'Face pull',
   'seated shoulder press (dumbbell)': 'Seated dumbbell press', 'shoulder press (machine)': 'Machine shoulder press',
+  'seated shoulder press (machine)': 'Machine shoulder press', 'shoulder press (machine plates)': 'Plate-loaded shoulder press',
+  'rear delt reverse fly (machine)': 'Reverse pec deck', 'single arm lateral raise (cable)': 'Single-arm cable lateral raise',
   'reverse fly (machine)': 'Reverse pec deck', 'reverse fly (dumbbell)': 'Rear delt fly',
   'arnold press (dumbbell)': 'Arnold press', 'upright row (barbell)': 'Upright row',
   'bicep curl (dumbbell)': 'Biceps curl', 'hammer curl (dumbbell)': 'Hammer curl',
   'bicep curl (barbell)': 'Barbell curl', 'bicep curl (cable)': 'Cable curl',
   'incline curl (dumbbell)': 'Incline dumbbell curl', 'concentration curl (dumbbell)': 'Concentration curl',
   'ez bar biceps curl': 'EZ-bar curl', 'hammer curl (cable)': 'Rope hammer curl',
+  'rope cable curl': 'Rope hammer curl', 'single arm curl (cable)': 'Single-arm cable curl',
+  'single arm triceps pushdown (cable)': 'Single-arm triceps pushdown', 'skullcrusher (dumbbell)': 'Dumbbell skull crusher',
   'triceps pushdown (cable)': 'Triceps pushdown', 'triceps rope pushdown': 'Rope pushdown',
   'triceps dip': 'Parallel bar dip', 'skullcrusher (barbell)': 'Skull crusher',
   'triceps extension (dumbbell)': 'Dumbbell overhead triceps extension',
   'bench press - close grip (barbell)': 'Close-grip bench press', 'triceps kickback (dumbbell)': 'Dumbbell kickback',
   'crunch (cable)': 'Cable crunch', 'crunch (machine)': 'Ab crunch machine',
+  'cable twist (down to up)': 'Cable twist (low to high)',
   'sit up': 'Sit-up', 'burpees': 'Burpee', 'reverse curl (barbell)': 'Reverse barbell curl',
 };
 
@@ -146,7 +161,14 @@ export function parseHevy(csv: string): HevyData {
       const name = get('title') || 'Free workout';
       const exercise = get('exercise_title');
       const weight = number(get(weights[0]) || '0') * (weights[0] === 'weight_kg' ? 1 : 0.45359237);
-      const set = parseSet({ weight: weight.toFixed(3), reps: String(number(get('reps'))), done: true });
+      const reps = number(get('reps') || '0');
+      const seconds = number(get('duration_seconds') || '0');
+      const metres = get('distance_miles') ? number(get('distance_miles')) * 1609.344 :
+        number(get('distance_km') || '0') * 1000;
+      const set = parseSet({
+        weight: weight.toFixed(3), reps: String(reps), done: true,
+        ...(reps === 0 ? { seconds: String(seconds), metres: metres.toFixed(3) } : {}),
+      });
       if (!exercise || !set || !Number.isFinite(end) || end < start) { result.skipped++; continue; }
       const key = JSON.stringify([name, start, end]);
       let session = sessions.get(key);

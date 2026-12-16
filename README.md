@@ -55,9 +55,9 @@ uninstall first. Rebuilding can reuse a still-valid signing profile.
 Repeat imports skip workouts with the same title, start and end, and
 measurements with the same metric, timestamp and value. To change the matches
 or warm-up choice for an imported workout, delete that workout before reimporting.
-Only sets with positive whole reps and nonnegative weight are supported; a
-blank weight is treated as zero. RPE, exercise notes, set types, superset
-groups, distance and timed efforts are not tracked. Measurements use the
+Sets without reps can use duration or distance instead. Distances are
+converted to metres. Blank weights count as zero. RPE, exercise notes,
+set types and superset groups are not tracked. Measurements use the
 existing chart categories and average paired sides. Pounds and inches are
 converted to kg and cm. CSV files are processed on the device.
 
@@ -68,6 +68,8 @@ converted to kg and cm. CSV files are processed on the device.
 - **Sets:** enter kg and reps, then check off each completed set. For bodyweight
   exercises, log only added weight or enter 0. Decimal points and commas work.
   The last session's numbers are prefilled. Editing a set clears its checkmark.
+  Plank uses seconds, walking dumbbell lunges use kg and metres, and
+  treadmill and spinning use seconds and/or metres.
 - **Workout log:** open a saved workout to review exercises, sets and records.
   The newest three entries appear first; tap **Older workouts** to see more.
 - **Exercise library:** tap a name to open its graphs, history and illustration when available.
@@ -85,6 +87,10 @@ converted to kg and cm. CSV files are processed on the device.
   during a session and are recalculated from saved sets after deletion.
 - **Measurements:** enter body weight in kg and any circumferences in cm.
   Leave unmeasured fields blank. Tap a measurement for its chart and history.
+- **Settings → Delete all data:** after confirmation, the local journal returns
+  to its initial state, including the built-in exercises, starter plans and
+  90-second timer. This removes imported entries as well as manual ones. The
+  original CSV in Files and your Hevy account are unaffected.
 
 ## Code and checks
 
@@ -110,7 +116,7 @@ The workflow draws on [Hevy's previous values](https://www.hevyapp.com/features/
 
 ## Exercise illustrations
 
-81 of the 89 built-in exercises use [Open Exercise Illustrations by Marvin Nazari](https://github.com/MarvinNazari/exercise-images/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732)
+109 of the 137 built-in exercises use [Open Exercise Illustrations by Marvin Nazari](https://github.com/MarvinNazari/exercise-images/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732)
 ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). The source frames
-are bundled in `assets/exercises` as small thumbnails and static start/end pairs
+are bundled in `assets/exercises` as small thumbnails and static start/end pairs or single poses
 for offline use. Exercises without a matching illustration are shown as text only.

@@ -410,7 +410,133 @@ const illustrations: Partial<Record<BuiltIn, Illustration>> = {
     detail: require('../assets/exercises/reverse-curl.jpg'),
     aspectRatio: 1020 / 680,
   },
+  'Chest dip (assisted)': {
+    thumb: require('../assets/exercises/thumb/assisted-dip-machine.jpg'),
+    detail: require('../assets/exercises/assisted-dip-machine.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Pull-up (assisted)': {
+    thumb: require('../assets/exercises/thumb/assisted-pull-up.jpg'),
+    detail: require('../assets/exercises/assisted-pull-up.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Lunge (barbell)': {
+    thumb: require('../assets/exercises/thumb/barbell-lunge.jpg'),
+    detail: require('../assets/exercises/barbell-lunge.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Belt squat (machine)': {
+    thumb: require('../assets/exercises/thumb/belt-squat.jpg'),
+    detail: require('../assets/exercises/belt-squat.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Low cable fly crossovers': {
+    thumb: require('../assets/exercises/thumb/cable-fly-low-to-high.jpg'),
+    detail: require('../assets/exercises/cable-fly-low-to-high.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Overhead triceps extension (cable)': {
+    thumb: require('../assets/exercises/thumb/cable-overhead-triceps-extension.jpg'),
+    detail: require('../assets/exercises/cable-overhead-triceps-extension.jpg'),
+    aspectRatio: 1020 / 510,
+  },
+  'Decline push-up': {
+    thumb: require('../assets/exercises/thumb/decline-push-up.jpg'),
+    detail: require('../assets/exercises/decline-push-up.jpg'),
+    aspectRatio: 1020 / 408,
+  },
+  'Romanian deadlift (dumbbell)': {
+    thumb: require('../assets/exercises/thumb/dumbbell-romanian-deadlift.jpg'),
+    detail: require('../assets/exercises/dumbbell-romanian-deadlift.jpg'),
+    aspectRatio: 1020 / 510,
+  },
+  'Dumbbell skull crusher': {
+    thumb: require('../assets/exercises/thumb/dumbbell-skull-crusher.jpg'),
+    detail: require('../assets/exercises/dumbbell-skull-crusher.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Good morning (barbell)': {
+    thumb: require('../assets/exercises/thumb/good-morning.jpg'),
+    detail: require('../assets/exercises/good-morning.jpg'),
+    aspectRatio: 1020 / 408,
+  },
+  'Hanging knee raise': {
+    thumb: require('../assets/exercises/thumb/hanging-knee-raise.jpg'),
+    detail: require('../assets/exercises/hanging-knee-raise.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Bicep curl (machine)': {
+    thumb: require('../assets/exercises/thumb/machine-preacher-curl.jpg'),
+    detail: require('../assets/exercises/machine-preacher-curl.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Seated row (machine)': {
+    thumb: require('../assets/exercises/thumb/machine-row.jpg'),
+    detail: require('../assets/exercises/machine-row.jpg'),
+    aspectRatio: 1020 / 510,
+  },
+  'Plank': {
+    thumb: require('../assets/exercises/thumb/plank.jpg'),
+    detail: require('../assets/exercises/plank.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Incline chest press (machine)': {
+    thumb: require('../assets/exercises/thumb/plate-loaded-incline-chest-press.jpg'),
+    detail: require('../assets/exercises/plate-loaded-incline-chest-press.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Reverse-grip lat pulldown': {
+    thumb: require('../assets/exercises/thumb/reverse-grip-lat-pulldown.jpg'),
+    detail: require('../assets/exercises/reverse-grip-lat-pulldown.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Horizontal leg press': {
+    thumb: require('../assets/exercises/thumb/seated-leg-press.jpg'),
+    detail: require('../assets/exercises/seated-leg-press.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Single-arm cable curl': {
+    thumb: require('../assets/exercises/thumb/single-arm-cable-curl.jpg'),
+    detail: require('../assets/exercises/single-arm-cable-curl.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Bench press (Smith machine)': {
+    thumb: require('../assets/exercises/thumb/smith-machine-bench-press.jpg'),
+    detail: require('../assets/exercises/smith-machine-bench-press.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Incline bench press (Smith machine)': {
+    thumb: require('../assets/exercises/thumb/smith-machine-incline-press.jpg'),
+    detail: require('../assets/exercises/smith-machine-incline-press.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Overhead press (Smith machine)': {
+    thumb: require('../assets/exercises/thumb/smith-machine-overhead-press.jpg'),
+    detail: require('../assets/exercises/smith-machine-overhead-press.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Standing leg curl': {
+    thumb: require('../assets/exercises/thumb/standing-leg-curl-machine.jpg'),
+    detail: require('../assets/exercises/standing-leg-curl-machine.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Spinning': {
+    thumb: require('../assets/exercises/thumb/stationary-bike.jpg'),
+    detail: require('../assets/exercises/stationary-bike.jpg'),
+    aspectRatio: 1020 / 680,
+  },
+  'Treadmill': {
+    thumb: require('../assets/exercises/thumb/treadmill-run.jpg'),
+    detail: require('../assets/exercises/treadmill-run.jpg'),
+    aspectRatio: 1020 / 680,
+  },
 };
+
+// Shared poses only; each variation keeps its own history and preferences.
+illustrations['Chest fly (machine)'] = illustrations['Pec deck'];
+illustrations['Plate-loaded shoulder press'] = illustrations['Machine shoulder press'];
+illustrations['Single-arm cable lateral raise'] = illustrations['Cable lateral raise'];
+illustrations['Walking lunge (dumbbell)'] = illustrations.Lunge;
 
 export function illustration(name: string) {
   const key = name.replace(/( \(standard\))+$/, '');

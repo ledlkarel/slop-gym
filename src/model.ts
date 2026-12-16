@@ -1,8 +1,8 @@
 export type Exercise = { name: string; muscle: string };
 export type PlanItem = { name: string; count: number };
 export type Plan = { id?: number; name: string; items: PlanItem[] };
-export type Entry = { weight: number; reps: number };
-export type SetInput = { weight: string; reps: string; done: boolean };
+export type Entry = { weight: number; reps: number; seconds?: number; metres?: number };
+export type SetInput = { weight: string; reps: string; seconds?: string; metres?: string; done: boolean };
 export type Movement = { name: string; sets: SetInput[] };
 export type Draft = {
   name: string;
@@ -13,7 +13,7 @@ export type Draft = {
 };
 
 export type Stats = { volume: number; reps: number; maxWeight: number };
-export type Point = Stats & { id: number; start: number };
+export type Point = Stats & { id: number; start: number; seconds: number; metres: number };
 export type Workout = Point & { name: string; end: number; note: string; sets: number };
 
 const metricsForPR = ['maxWeight', 'reps', 'volume'] as const;
@@ -59,9 +59,15 @@ export function liveStats(sets: SetInput[]): Stats {
 export function parseSet(input: SetInput): Entry | null {
   const weight = input.weight.trim().replace(',', '.');
   const reps = input.reps.trim();
-  if (!/^\d{1,4}(\.\d{0,3})?$/.test(weight) || !/^\d{1,4}$/.test(reps) || +reps < 1) {
-    return null;
+  if (!/^\d{1,4}(\.\d{0,3})?$/.test(weight)) return null;
+  if (input.seconds !== undefined || input.metres !== undefined) {
+    const seconds = input.seconds?.trim() || '0';
+    const metres = input.metres?.trim().replace(',', '.') || '0';
+    if (!/^\d{1,7}$/.test(seconds) || !/^\d{1,7}(\.\d{1,3})?$/.test(metres) ||
+        !(+seconds || +metres)) return null;
+    return { weight: +weight, reps: 0, seconds: +seconds, metres: +metres };
   }
+  if (!/^\d{1,4}$/.test(reps) || +reps < 1) return null;
   return { weight: +weight, reps: +reps };
 }
 
@@ -76,11 +82,15 @@ export function completed(draft: Draft) {
 }
 
 export function movement(name: string, previous: Entry[], count = previous.length || 1): Movement {
+  const timed = name === 'Plank' || name === 'Treadmill' || name === 'Spinning';
+  const distance = name === 'Walking lunge (dumbbell)' || name === 'Treadmill' || name === 'Spinning';
   return {
     name,
     sets: Array.from({ length: count }, (_, i) => ({
-      weight: previous[i]?.weight.toString() ?? '',
+      weight: previous[i]?.weight.toString() ?? (timed || distance ? '0' : ''),
       reps: previous[i]?.reps.toString() ?? '',
+      ...(timed ? { seconds: previous[i]?.seconds?.toString() || '' } : {}),
+      ...(distance ? { metres: previous[i]?.metres?.toString() || '' } : {}),
       done: false,
     })),
   };
@@ -91,6 +101,14 @@ export function searchKey(text: string) {
 }
 
 export const kg = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' kg';
+export function entryLabel(entry: Entry) {
+  const parts: string[] = [];
+  if (entry.reps) parts.push(`${kg(entry.weight)} × ${entry.reps}`);
+  else if (entry.weight) parts.push(kg(entry.weight));
+  if (entry.seconds) parts.push(`${entry.seconds} s`);
+  if (entry.metres) parts.push(`${entry.metres} m`);
+  return parts.join(' · ');
+}
 export const date = (timestamp: number) => new Date(timestamp).toLocaleDateString('en-GB', {
   day: '2-digit', month: 'short', year: 'numeric',
 });

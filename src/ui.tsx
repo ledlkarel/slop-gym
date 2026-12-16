@@ -113,12 +113,12 @@ export function notify(message: string) {
   else Alert.alert(message);
 }
 
-export function confirmAction(question: string, label: string, action: () => void, danger = false) {
+export function confirmAction(question: string, label: string, action: () => void, danger = false, message?: string) {
   if (Platform.OS === 'web') {
-    if (window.confirm(question)) action();
+    if (window.confirm(message ? `${question}\n\n${message}` : question)) action();
     return;
   }
-  Alert.alert(question, undefined, [
+  Alert.alert(question, message, [
     { text: 'Cancel', style: 'cancel' },
     { text: label, onPress: action, style: danger ? 'destructive' : 'default' },
   ], { userInterfaceStyle: 'dark' });

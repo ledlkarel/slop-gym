@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { ArrowUpRight, ChevronRight, Play, Plus, Search, Settings2, Trash2 } from 'lucide-react-native';
 import { history, plans, progress, workoutSets } from './database';
-import { count, date, kg, setCount, time, type Draft, type Plan, type Workout } from './model';
+import { count, date, entryLabel, kg, setCount, time, type Draft, type Plan, type Workout } from './model';
 import { Button, color, confirmAction, Header, IconButton, mono, Page, pressed, Records, Section, ui } from './ui';
 import Progress from './Progress';
 
@@ -121,7 +121,7 @@ export function WorkoutDetail({ workout, back }: { workout: Workout; back: () =>
           </View>
           <Records records={progress(db, name).find(p => p.id === workout.id)?.records ?? []} />
           {sets.filter(set => set.name === name).map((set, i) => (
-            <Text key={i} style={ui.detail}>Set {i + 1}   {kg(set.weight)} × {set.reps}</Text>
+            <Text key={i} style={ui.detail}>Set {i + 1}   {entryLabel(set)}</Text>
           ))}
         </Pressable>
       ))}

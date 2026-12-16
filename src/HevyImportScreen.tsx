@@ -89,8 +89,8 @@ function Review({ data, filename, cancel, done }: {
         <Switch accessibilityLabel="Include warm-up sets" value={warmups} onValueChange={setWarmups}
           trackColor={{ true: color.green }} />
       </View>}
-      {isWorkout ? <Text style={ui.detail}>Only sets with reps are supported. Blank weights count as 0 kg.
-        Included sets count toward records. RPE, time, distance, supersets and exercise notes are omitted.</Text> :
+      {isWorkout ? <Text style={ui.detail}>Sets without reps use time or distance. Blank weights count as 0 kg.
+        RPE, supersets and exercise notes are omitted.</Text> :
         <Text style={ui.detail}>Values are saved in kg and cm. When both sides are recorded, their average is used.</Text>}
       {!!matches.size && <View style={{ gap: 8 }}>
         <Text style={ui.label}>Exercise matches</Text>

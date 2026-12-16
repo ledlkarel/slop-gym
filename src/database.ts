@@ -7,7 +7,7 @@ import { translateV1 } from './migration.ts';
 export async function initialize(db: SQLiteDatabase) {
   db.execSync('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   const version = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!.user_version;
-  if (version >= 4) return;
+  if (version >= 5) return;
 
   db.withTransactionSync(() => {
     if (version === 0) createJournal(db);
@@ -26,36 +26,75 @@ export async function initialize(db: SQLiteDatabase) {
       );
     `);
     if (version < 4) db.execSync('DROP TABLE IF EXISTS photos;');
-    db.execSync('PRAGMA user_version = 4;');
-    for (const [muscle, names] of Object.entries(catalog)) {
-      for (const name of names) {
-        db.runSync('INSERT OR IGNORE INTO exercises (name, muscle) VALUES (?, ?)', name, muscle);
-      }
-    }
-  });
-}
-
-function createJournal(db: SQLiteDatabase) {
+    // v4 required positive reps. Preserve set IDs and order while allowing
+    // time and distance entries without inventing reps or lifting volume.
+    if (version > 0) db.execSync('ALTER TABLE sets RENAME TO earlier_sets;');
     db.execSync(`
-      CREATE TABLE exercises (name TEXT PRIMARY KEY NOT NULL, muscle TEXT NOT NULL);
-      CREATE TABLE plans (id INTEGER PRIMARY KEY, name TEXT NOT NULL, items TEXT NOT NULL);
-      CREATE TABLE settings (id INTEGER PRIMARY KEY, rest INTEGER NOT NULL, draft TEXT);
-      INSERT INTO settings VALUES (1, 90, NULL);
-      CREATE TABLE workouts (
-        id INTEGER PRIMARY KEY, name TEXT NOT NULL, start INTEGER NOT NULL,
-        end INTEGER NOT NULL, note TEXT NOT NULL
-      );
       CREATE TABLE sets (
         id INTEGER PRIMARY KEY,
         workout INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
         exercise TEXT NOT NULL REFERENCES exercises(name),
         weight REAL NOT NULL CHECK (weight >= 0),
-        reps INTEGER NOT NULL CHECK (reps > 0)
+        reps INTEGER NOT NULL CHECK (reps >= 0),
+        seconds INTEGER NOT NULL DEFAULT 0 CHECK (seconds >= 0),
+        metres REAL NOT NULL DEFAULT 0 CHECK (metres >= 0),
+        CHECK (reps > 0 OR seconds > 0 OR metres > 0)
       );
+    `);
+    if (version > 0) db.execSync(`
+      INSERT INTO sets (id, workout, exercise, weight, reps)
+        SELECT id, workout, exercise, weight, reps FROM earlier_sets;
+      DROP TABLE earlier_sets;
+    `);
+    db.execSync(`
       CREATE INDEX by_workout ON sets(workout);
       CREATE INDEX by_exercise ON sets(exercise, workout);
+      PRAGMA user_version = 5;
     `);
-    for (const plan of starterPlans) savePlan(db, plan);
+    seedExercises(db);
+  });
+}
+
+function createJournal(db: SQLiteDatabase) {
+  db.execSync(`
+    CREATE TABLE exercises (name TEXT PRIMARY KEY NOT NULL, muscle TEXT NOT NULL);
+    CREATE TABLE plans (id INTEGER PRIMARY KEY, name TEXT NOT NULL, items TEXT NOT NULL);
+    CREATE TABLE settings (id INTEGER PRIMARY KEY, rest INTEGER NOT NULL, draft TEXT);
+    CREATE TABLE workouts (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, start INTEGER NOT NULL,
+      end INTEGER NOT NULL, note TEXT NOT NULL
+    );
+  `);
+  seedDefaults(db);
+}
+
+function seedDefaults(db: SQLiteDatabase) {
+  db.execSync('INSERT INTO settings (id, rest, draft) VALUES (1, 90, NULL)');
+  for (const plan of starterPlans) savePlan(db, plan);
+}
+
+function seedExercises(db: SQLiteDatabase) {
+  for (const [muscle, names] of Object.entries(catalog)) {
+    for (const name of names) {
+      db.runSync('INSERT OR IGNORE INTO exercises (name, muscle) VALUES (?, ?)', name, muscle);
+    }
+  }
+}
+
+export function deleteAllData(db: SQLiteDatabase) {
+  db.withTransactionSync(() => {
+    db.execSync(`
+      DELETE FROM sets;
+      DELETE FROM workouts;
+      DELETE FROM measurements;
+      DELETE FROM exercise_settings;
+      DELETE FROM plans;
+      DELETE FROM settings;
+      DELETE FROM exercises;
+    `);
+    seedExercises(db);
+    seedDefaults(db);
+  });
 }
 
 export type ExerciseSettings = { rest: number | null; note: string };
@@ -96,7 +135,7 @@ export function savePlan(db: SQLiteDatabase, plan: Plan) {
 
 export function previousSets(db: SQLiteDatabase, name: string) {
   return db.getAllSync<Entry>(`
-    SELECT weight, reps FROM sets WHERE exercise = ? AND workout = (
+    SELECT weight, reps, seconds, metres FROM sets WHERE exercise = ? AND workout = (
       SELECT w.id FROM workouts w JOIN sets s ON w.id = s.workout
       WHERE s.exercise = ? ORDER BY w.start DESC, w.id DESC LIMIT 1
     ) ORDER BY id`, name, name);
@@ -127,8 +166,8 @@ export function finishWorkout(db: SQLiteDatabase, draft: Draft) {
     const result = db.runSync('INSERT INTO workouts (name, start, end, note) VALUES (?, ?, ?, ?)',
       draft.name.trim() || 'Free workout', draft.start, Date.now(), draft.note.trim());
     for (const set of sets) {
-      db.runSync('INSERT INTO sets (workout, exercise, weight, reps) VALUES (?, ?, ?, ?)',
-        result.lastInsertRowId, set.name, set.weight, set.reps);
+      db.runSync('INSERT INTO sets (workout, exercise, weight, reps, seconds, metres) VALUES (?, ?, ?, ?, ?, ?)',
+        result.lastInsertRowId, set.name, set.weight, set.reps, set.seconds ?? 0, set.metres ?? 0);
     }
     saveDraft(db, null);
   });
@@ -137,6 +176,7 @@ export function finishWorkout(db: SQLiteDatabase, draft: Draft) {
 const totals = `
   ROUND(SUM(s.weight * s.reps), 3) AS volume,
   SUM(s.reps) AS reps,
+  SUM(s.seconds) AS seconds, SUM(s.metres) AS metres,
   MAX(s.weight) AS maxWeight`;
 
 export function progress(db: SQLiteDatabase, name: string) {
@@ -156,7 +196,7 @@ export function history(db: SQLiteDatabase) {
 
 export function workoutSets(db: SQLiteDatabase, id: number) {
   return db.getAllSync<Entry & { name: string }>(
-    'SELECT exercise AS name, weight, reps FROM sets WHERE workout = ? ORDER BY id', id
+    'SELECT exercise AS name, weight, reps, seconds, metres FROM sets WHERE workout = ? ORDER BY id', id
   );
 }
 

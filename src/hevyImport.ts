@@ -53,9 +53,10 @@ export function saveHevy(db: SQLiteDatabase, preview: HevyPreview) {
       const { lastInsertRowId } = db.runSync('INSERT INTO workouts (name, start, end, note) VALUES (?, ?, ?, ?)',
         workout.name, workout.start, workout.end, workout.note);
       // One SQLite call per group of sets instead of one per row of a large CSV.
-      const rows = workout.sets.map(s => [preview.matches.get(s.exercise), s.weight, s.reps]);
-      db.runSync(`INSERT INTO sets (workout, exercise, weight, reps)
-        SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+      const rows = workout.sets.map(s => [preview.matches.get(s.exercise), s.weight, s.reps, s.seconds ?? 0, s.metres ?? 0]);
+      db.runSync(`INSERT INTO sets (workout, exercise, weight, reps, seconds, metres)
+        SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
+          json_extract(value, '$[3]'), json_extract(value, '$[4]')
         FROM json_each(?) ORDER BY key`, lastInsertRowId, JSON.stringify(rows));
     }
     if (preview.measurements.length) {

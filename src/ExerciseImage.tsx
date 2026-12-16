@@ -6,7 +6,7 @@ export default function ExerciseImage({ name }: { name: string }) {
   if (!source) return null;
   return (
     <View style={{ width: '100%', aspectRatio: source.aspectRatio }}>
-      <Image accessibilityLabel={`${name}: start and end positions`} source={source.detail}
+      <Image accessibilityLabel={`${name} illustration`} source={source.detail}
         style={{ width: '100%', height: '100%', borderRadius: 15 }} resizeMode="contain" />
     </View>
   );

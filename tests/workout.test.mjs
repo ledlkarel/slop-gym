@@ -4,9 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   finishWorkout, history, initialize, previousSets, progress,
   saveDraft, settings, startWorkout, measurements, recordMeasurements, plans,
-  exerciseSettings, saveExerciseSettings, exercises,
+  exerciseSettings, saveExerciseSettings, exercises, workoutSets, deleteAllData, savePlan,
 } from '../src/database.ts';
-import { bestStats, liveStats, newRecords, parseSet, parseMeasurement } from '../src/model.ts';
+import { bestStats, liveStats, newRecords, parseSet, parseMeasurement, movement, entryLabel } from '../src/model.ts';
 import { parseHevy } from '../src/hevy.ts';
 import { previewHevy, saveHevy } from '../src/hevyImport.ts';
 
@@ -55,9 +55,9 @@ test('Hevy preview is read-only and import preserves repeated sets, dates, prefe
   saveExerciseSettings(db, 'Bench press', { rest: 30, note: 'Local note' });
   const data = parseHevy(hevyWorkouts.replace('\n', '\r\n'));
   const preview = previewHevy(db, data);
-  assert.equal(data.skipped, 1);
-  assert.equal(preview.sets, 4);
-  assert.equal(previewHevy(db, data, true).sets, 5);
+  assert.equal(data.skipped, 0);
+  assert.equal(preview.sets, 5);
+  assert.equal(previewHevy(db, data, true).sets, 6);
   assert.equal(history(db).length, 0);
   assert.equal(exercises(db).some(e => e.name === 'My own exercise'), false);
   saveHevy(db, preview);
@@ -65,6 +65,7 @@ test('Hevy preview is read-only and import preserves repeated sets, dates, prefe
   assert.equal(first.start, new Date(2026, 0, 1, 9).getTime());
   assert.equal(first.end - first.start, 45 * 60_000);
   assert.equal(first.note, 'Some "quotes"\nand text');
+  assert.equal(entryLabel(workoutSets(db, first.id).at(-1)), '600 s · 2000 m');
   assert.equal(last.name, 'Push, B');
   assert.deepEqual(progress(db, 'Bench press').map(p => p.volume), [600, 480]);
   assert.deepEqual(progress(db, 'Bench press')[1].records, ['maxWeight']);
@@ -74,6 +75,43 @@ test('Hevy preview is read-only and import preserves repeated sets, dates, prefe
   assert.equal(previewHevy(db, data).duplicates, 2);
   assert.throws(() => saveHevy(db, preview));
   assert.equal(history(db).length, 2);
+});
+
+test('Deleting all data restores a fresh journal, including after reopening and reimporting', async t => {
+  const db = await database(t);
+  const original = { exercises: exercises(db), plans: plans(db), settings: settings(db) };
+  const data = parseHevy(hevyWorkouts);
+  saveHevy(db, previewHevy(db, data));
+  saveDraft(db, startWorkout(db, plans(db)[0]));
+  db.execSync('UPDATE settings SET rest = 180; DELETE FROM plans;');
+  savePlan(db, { name: 'Custom', items: [{ name: 'My own exercise', count: 2 }] });
+  saveExerciseSettings(db, 'Bench press', { rest: 30, note: 'Private' });
+  recordMeasurements(db, [{ metric: 'Body weight', value: 80 }]);
+
+  deleteAllData(db);
+  await initialize(db);
+  assert.deepEqual(history(db), []);
+  assert.deepEqual(measurements(db), []);
+  assert.deepEqual(progress(db, 'Bench press'), []);
+  assert.equal(exerciseSettings(db, 'Bench press').note, '');
+  assert.equal(exerciseSettings(db, 'Bench press').rest, null);
+  assert.deepEqual({ exercises: exercises(db), plans: plans(db), settings: settings(db) }, original);
+  assert.deepEqual(db.getAllSync('PRAGMA foreign_key_check'), []);
+  saveHevy(db, previewHevy(db, data));
+  assert.equal(history(db).length, 2);
+});
+
+test('A failed reset rolls back the deletions and restores the draft', async t => {
+  const db = await database(t);
+  saveHevy(db, previewHevy(db, parseHevy(hevyWorkouts)));
+  const draft = startWorkout(db);
+  saveDraft(db, draft);
+  db.execSync(`CREATE TRIGGER reject_reset BEFORE INSERT ON plans
+    BEGIN SELECT RAISE(ABORT, 'seed error'); END;`);
+  assert.throws(() => deleteAllData(db), /seed error/);
+  assert.equal(history(db).length, 2);
+  assert.equal(previousSets(db, 'Bench press')[0].weight, 60);
+  assert.deepEqual(settings(db).draft, draft);
 });
 
 test('Hevy workout errors roll back the entire batch including new exercises', async t => {
@@ -178,7 +216,7 @@ test('An upgrade preserves sets, plan items and the draft across name changes', 
     INSERT INTO exercises VALUES ('Shyby', 'Záda'), ('My row', 'Záda');
     INSERT INTO plans VALUES (1, 'Záda a biceps', '[{"name":"Shyby","count":2}]', 1);
     INSERT INTO workouts VALUES (1, 'Volný trénink', 1, 2, 'Personal note');
-    INSERT INTO sets VALUES (1, 1, 'Shyby', 5, 6);
+    INSERT INTO sets (id, workout, exercise, weight, reps) VALUES (1, 1, 'Shyby', 5, 6);
     PRAGMA user_version = 1;
   `);
   const draft = startWorkout(db, plans(db)[0]);
@@ -254,6 +292,54 @@ test('Upgrading v3 keeps exercise settings and removes personal photo storage', 
   await initialize(db);
   assert.equal(exerciseSettings(db, low).rest, 75);
   assert.equal(exerciseSettings(db, low).note, 'Use long rope');
-  assert.equal(db.getFirstSync('PRAGMA user_version').user_version, 4);
+  assert.equal(db.getFirstSync('PRAGMA user_version').user_version, 5);
   assert.equal(db.getFirstSync("SELECT name FROM sqlite_master WHERE name = 'photos'"), undefined);
+});
+
+test('v4 upgrade retains strength history and adds separate Hevy variants plus timed and distance history', async t => {
+  const db = await database(t);
+  db.execSync(`
+    DROP TABLE sets;
+    CREATE TABLE sets (
+      id INTEGER PRIMARY KEY, workout INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+      exercise TEXT NOT NULL REFERENCES exercises(name), weight REAL NOT NULL, reps INTEGER NOT NULL CHECK (reps > 0)
+    );
+    CREATE INDEX by_exercise ON sets(exercise, workout);
+    CREATE INDEX by_workout ON sets(workout);
+    DELETE FROM exercises WHERE name IN ('Plank', 'Pull-up (weighted)');
+    INSERT INTO workouts VALUES (1, 'Back', 1, 2, '');
+    INSERT INTO sets VALUES (44, 1, 'Pull-up', 0, 7);
+    PRAGMA user_version = 4;
+  `);
+  await initialize(db);
+  assert.equal(db.getFirstSync('SELECT id FROM sets').id, 44);
+  const data = parseHevy(`title,start_time,end_time,exercise_title,weight_kg,reps,distance_km,duration_seconds
+Mixed,2026-03-01,2026-03-01,Pull Up (Weighted),20,6,,
+Mixed,2026-03-01,2026-03-01,Plank,,,,48
+Mixed,2026-03-01,2026-03-01,Walking Lunge (Dumbbell),10,,0.02,
+Mixed,2026-03-01,2026-03-01,Treadmill,,,1.93,900
+Mixed,2026-03-01,2026-03-01,Spinning,,,,601`);
+  const preview = previewHevy(db, data);
+  assert.ok([...preview.matches.values()].every(name => preview.existing.includes(name)));
+  saveHevy(db, preview);
+  const [mixed] = history(db);
+  assert.equal(mixed.sets, 5);
+  assert.equal(mixed.volume, 120);
+  assert.equal(mixed.reps, 6);
+  assert.equal(progress(db, 'Pull-up')[0].reps, 7);
+  assert.equal(progress(db, 'Pull-up (weighted)')[0].reps, 6);
+  assert.equal(progress(db, 'Treadmill')[0].metres, 1930);
+  assert.equal(progress(db, 'Plank')[0].seconds, 48);
+  const next = startWorkout(db);
+  for (const name of ['Plank', 'Walking lunge (dumbbell)', 'Treadmill', 'Spinning']) {
+    const item = movement(name, previousSets(db, name));
+    item.sets[0].done = true;
+    next.movements.push(item);
+  }
+  finishWorkout(db, next);
+  assert.deepEqual(workoutSets(db, history(db)[0].id).map(entryLabel),
+    ['48 s', '10 kg · 20 m', '900 s · 1930 m', '601 s']);
+  db.runSync('DELETE FROM workouts WHERE id = ?', mixed.id);
+  assert.equal(progress(db, 'Treadmill').length, 1);
+  assert.deepEqual(db.getAllSync('PRAGMA foreign_key_check'), []);
 });

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
-import { Dumbbell, FileInput, Ruler } from 'lucide-react-native';
-import { initialize, saveDraft, settings, startWorkout } from './src/database';
+import { Dumbbell, FileInput, Ruler, Trash2 } from 'lucide-react-native';
+import { deleteAllData, initialize, saveDraft, settings, startWorkout } from './src/database';
 import type { Plan, Workout } from './src/model';
-import { Button, Chip, color, Header, notify, Page, ui } from './src/ui';
+import { Button, Chip, color, confirmAction, Header, notify, Page, pressed, ui } from './src/ui';
 import HevyImport from './src/HevyImportScreen';
 import Home, { WorkoutDetail } from './src/Home';
 import PlanEditor from './src/PlanEditor';
@@ -23,6 +23,18 @@ function Settings({ back }: { back: () => void }) {
   const [rest, setRest] = useState(() => settings(db).rest);
   const [importing, setImporting] = useState(false);
   if (importing) return <HevyImport back={() => setImporting(false)} />;
+
+  function reset() {
+    confirmAction('Delete all Slop Gym data?', 'Delete all data', () => {
+      try {
+        deleteAllData(db);
+      } catch {
+        return notify('Could not reset Slop Gym. Your data was not deleted.');
+      }
+      back();
+    }, true, 'This permanently deletes all workouts, drafts, measurements, custom exercises, plans and notes on this device. Starter plans and default settings will be restored. This cannot be undone.');
+  }
+
   return (
     <Page>
       <Header title="Settings" back={back} />
@@ -44,6 +56,11 @@ function Settings({ back }: { back: () => void }) {
         <Button kind="light" label="Import from Hevy" icon={FileInput} onPress={() => setImporting(true)} />
         <Text style={ui.detail}>Data stored locally in SQLite.</Text>
       </View>
+      <Pressable accessibilityRole="button" onPress={reset}
+        style={s => [ui.button, { backgroundColor: color.panel }, pressed(s)]}>
+        <Trash2 size={18} color="#f29b98" />
+        <Text style={[ui.label, { color: '#f29b98' }]}>Delete all data</Text>
+      </Pressable>
     </Page>
   );
 }

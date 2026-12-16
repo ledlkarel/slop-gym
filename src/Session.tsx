@@ -3,7 +3,7 @@ import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useSQLiteContext } from 'expo-sqlite';
 import { ArrowUpRight, Check, ChevronDown, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { exerciseSettings, finishWorkout, previousSets, progress, saveDraft, settings } from './database';
-import { bestStats, clock, completed, kg, liveStats, movement, newRecords, parseSet, setCount } from './model';
+import { bestStats, clock, completed, entryLabel, kg, liveStats, movement, newRecords, parseSet, setCount } from './model';
 import type { Draft, Movement, SetInput } from './model';
 import { Button, color, confirmAction, IconButton, mono, notify, Page, Records, ui } from './ui';
 import ExercisePreferences from './ExercisePreferences';
@@ -38,11 +38,18 @@ type MovementProps = {
   update: (sets: SetInput[], rest?: boolean) => void;
 };
 
+const fieldLabels = { weight: 'kg', reps: 'Reps', seconds: 'Seconds', metres: 'Metres' };
+
 function MovementCard({ item, open, update }: MovementProps) {
   const db = useSQLiteContext();
   const previous = useMemo(() => previousSets(db, item.name), [db, item.name]);
   const best = useMemo(() => bestStats(progress(db, item.name)), [db, item.name]);
   const { sets } = item;
+  const timed = sets[0].seconds !== undefined;
+  const distance = sets[0].metres !== undefined;
+  const fields: (keyof typeof fieldLabels)[] = [
+    timed ? 'seconds' : 'weight', ...(distance ? ['metres' as const] : timed ? [] : ['reps' as const]),
+  ];
 
   function change(index: number, patch: Partial<SetInput>) {
     const next = sets.map((set, i) => i === index ? { ...set, ...patch } : set);
@@ -51,7 +58,8 @@ function MovementCard({ item, open, update }: MovementProps) {
 
   function toggle(index: number) {
     Keyboard.dismiss();
-    if (!parseSet(sets[index])) return notify('Enter a weight in kg (0 is valid) and a positive whole number of reps.');
+    if (!parseSet(sets[index])) return notify(timed || distance ? 'Check the values for this set.' :
+      'Enter a weight in kg (0 is valid) and a positive whole number of reps.');
     change(index, { done: !sets[index].done });
   }
 
@@ -78,8 +86,7 @@ function MovementCard({ item, open, update }: MovementProps) {
       <View style={styles.line}>
         <Text style={[ui.detail, styles.index]}>#</Text>
         <Text style={[ui.detail, styles.previous]}>Previous</Text>
-        <Text style={[ui.detail, styles.column]}>kg</Text>
-        <Text style={[ui.detail, styles.column]}>Reps</Text>
+          {fields.map(field => <Text key={field} style={[ui.detail, styles.column]}>{fieldLabels[field]}</Text>)}
         <View style={{ width: 40 }} />
       </View>
       {sets.map((set, i) => (
@@ -98,13 +105,13 @@ function MovementCard({ item, open, update }: MovementProps) {
             )}
           </View>
           <Text style={[ui.detail, styles.previous]}>
-            {previous[i] ? `${kg(previous[i].weight)} × ${previous[i].reps}` : '—'}
+            {previous[i] ? entryLabel(previous[i]) : '—'}
           </Text>
-          {(['weight', 'reps'] as const).map(field => (
-            <TextInput key={field} keyboardAppearance="dark" accessibilityLabel={`${field === 'weight' ? 'Weight' : 'Reps'} ${i + 1}`}
+          {fields.map(field => (
+            <TextInput key={field} keyboardAppearance="dark" accessibilityLabel={`${field === 'weight' ? 'Weight' : fieldLabels[field]} ${i + 1}`}
               style={[styles.field, styles.column, set.done && styles.done]}
-              inputMode={field === 'weight' ? 'decimal' : 'numeric'}
-              maxLength={field === 'weight' ? 8 : 4} selectTextOnFocus value={set[field]}
+              inputMode={field === 'weight' || field === 'metres' ? 'decimal' : 'numeric'}
+              maxLength={field === 'reps' ? 4 : 8} selectTextOnFocus value={set[field]}
               onChangeText={value => change(i, { [field]: value, done: false })} />
           ))}
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: set.done }}
