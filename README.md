@@ -1,1 +1,88 @@
-# slop-gym
+# Slop Gym
+
+A personal iPhone workout log built with React Native, TypeScript, Expo SDK 58
+and SQLite. It runs offline without a server or account.
+
+## Try it on your iPhone
+
+Use Node.js 24 LTS on the Mac. From the project folder run:
+
+```sh
+npm ci
+npm start
+```
+
+Install [Expo Go](https://expo.dev/go) for SDK 58 on the iPhone. Connect both
+devices to the same Wi-Fi, scan the QR code with Camera and allow local network
+access. Expo Go, the standalone app and the browser preview each have their
+own database. Uninstalling the app removes its local data.
+
+## Install a standalone release
+
+1. Install Xcode and CocoaPods. Add your Apple account in Xcode's account settings.
+2. Connect your iPhone, trust the Mac and enable Developer Mode under
+   Settings → Privacy & Security.
+3. Before the first install, set a unique `ios.bundleIdentifier` in `app.json`.
+   Keep that identifier for subsequent upgrades. Run `npm run ios` and select
+   your phone and signing team.
+4. If signing needs manual setup, open the generated `ios/*.xcworkspace` in
+   Xcode, choose the app target, enable automatic signing and select your team
+   under Signing & Capabilities. Run `npm run ios` again.
+
+The Release build includes the code and static 3D exercise illustrations. With
+a free personal team, [Apple's signing rules](https://developer.apple.com/support/compare-memberships/)
+typically require reinstalling over the existing app every seven days.
+
+## Using the app
+
+- **Workouts:** start an empty session or tap play beside a plan. Tap a plan's
+  name to edit it. Use the settings button to change the automatic rest timer.
+- **Sets:** enter kg and reps, then check off each completed set. For bodyweight
+  exercises, log only added weight or enter 0. Decimal points and commas work.
+  The last session's numbers are prefilled. Editing a set clears its checkmark.
+- **Workout log:** open a saved workout to review exercises, sets and records.
+  The newest three entries appear first; tap **Older workouts** to see more.
+- **Exercise library:** tap a name to open its graphs, history and illustration when available.
+  Exercise names also open this view in plans, live sessions and saved workouts.
+  The `+` in the exercise picker adds that movement to the current session or plan.
+- **Rest and notes:** tap the rest timer row in the exercise detail or during
+  a workout. Set a custom interval in seconds, select Off or use the global
+  default. Changes and notes are saved immediately for future sessions.
+  The high and low pulley overhead triceps extensions are separate exercises.
+- **Progress:** one point represents one workout. The charts show the highest
+  weight, total volume (sum of kg × reps) and total reps for checked sets.
+  Change compares the last and first observations in the selected range.
+  A trophy marks a new all-time high for max weight, total reps or volume.
+  The first session sets the baseline; ties do not count. Records update live
+  during a session and are recalculated from saved sets after deletion.
+- **Measurements:** enter body weight in kg and any circumferences in cm.
+  Leave unmeasured fields blank. Tap a measurement for its chart and history.
+
+## Code and checks
+
+- `App.tsx`, `src/Home.tsx`: navigation, workout log and plans.
+- `src/Session.tsx`: logging, drafts and rest timer.
+- `src/database.ts`, `src/migration.ts`: local `forma.db` schema, queries and
+  upgrade of legacy Czech exercise names. The database filename is retained
+  for existing installations.
+- `src/Progress.tsx`, `src/Measurements.tsx`, `src/Chart.tsx`: exercise and body trends.
+- `src/illustrations.ts`, `src/ExerciseImage.tsx`: bundled thumbnails and static exercise illustrations.
+- `src/ExercisePreferences.tsx`: persistent rest timers and notes per exercise.
+
+```sh
+npm run typecheck
+npm test
+npm run web                    # local Chrome preview
+npx expo export --platform ios # bundle check, not a signed build
+```
+
+The workflow draws on [Hevy's previous values](https://www.hevyapp.com/features/track-exercises/),
+[exercise statistics](https://www.hevyapp.com/features/gym-performance/) and
+[Strong's rest timer](https://help.strongapp.io/article/231-rest-timer).
+
+## Exercise illustrations
+
+81 of the 89 built-in exercises use [Open Exercise Illustrations by Marvin Nazari](https://github.com/MarvinNazari/exercise-images/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732)
+([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). The source frames
+are bundled in `assets/exercises` as small thumbnails and static start/end pairs
+for offline use. Exercises without a matching illustration are shown as text only.
