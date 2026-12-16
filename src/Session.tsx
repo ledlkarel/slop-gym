@@ -9,6 +9,7 @@ import { Button, color, confirmAction, IconButton, mono, notify, Page, Records, 
 import ExercisePreferences from './ExercisePreferences';
 import Exercises from './Exercises';
 import Progress from './Progress';
+import ReorderExercises from './ReorderExercises';
 
 function Timers({ start, until, skip }: { start: number; until: number; skip: () => void }) {
   const [now, setNow] = useState(Date.now);
@@ -114,7 +115,7 @@ function MovementCard({ item, open, update }: MovementProps) {
               maxLength={field === 'reps' ? 4 : 8} selectTextOnFocus value={set[field]}
               onChangeText={value => change(i, { [field]: value, done: false })} />
           ))}
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: set.done }}
+          <Pressable accessibilityRole="checkbox" aria-checked={set.done} accessibilityState={{ checked: set.done }}
             accessibilityLabel={`Set ${i + 1}`} onPress={() => toggle(i)}
             style={[styles.check, set.done && { backgroundColor: color.green }]}>
             <Check size={21} color={set.done ? color.bg : color.dim} />
@@ -184,6 +185,7 @@ export default function Session({ initial, close }: Props) {
       <View style={[ui.row, { paddingHorizontal: 16, paddingVertical: 8 }]}>
         <IconButton icon={ChevronDown} label="Minimize workout" onPress={close} />
         <Timers start={draft.start} until={draft.restUntil} skip={() => change({ restUntil: 0 })} />
+        <ReorderExercises compact items={draft.movements} apply={movements => change({ movements })} />
         <Button label="Finish" onPress={finish} />
       </View>
       <Page>

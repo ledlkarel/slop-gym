@@ -7,6 +7,7 @@ import { setCount, type Plan } from './model';
 import { Button, IconButton, color, confirmAction, Header, notify, Page, ui } from './ui';
 import Exercises from './Exercises';
 import Progress from './Progress';
+import ReorderExercises from './ReorderExercises';
 
 export default function PlanEditor({ initial, back }: { initial: Plan; back: () => void }) {
   const db = useSQLiteContext();
@@ -49,7 +50,10 @@ export default function PlanEditor({ initial, back }: { initial: Plan; back: () 
       </Header>
       <TextInput keyboardAppearance="dark" style={ui.input} placeholder="Plan name" placeholderTextColor={color.muted}
         maxLength={50} value={plan.name} onChangeText={name => setPlan({ ...plan, name })} />
-      <Text style={ui.heading}>Exercises</Text>
+      <View style={ui.between}>
+        <Text style={ui.heading}>Exercises</Text>
+        <ReorderExercises items={plan.items} apply={items => setPlan({ ...plan, items })} />
+      </View>
       {plan.items.map(({ name, count }) => (
         <View key={name} style={[ui.card, ui.row]}>
           <Pressable style={ui.grow} onPress={() => setExercise(name)}>

@@ -65,6 +65,10 @@ converted to kg and cm. CSV files are processed on the device.
 
 - **Workouts:** start an empty session or tap play beside a plan. Tap a plan's
   name to edit it. Use the settings button to change the automatic rest timer.
+- **Exercise order:** with at least two exercises, tap **Reorder** in the plan
+  editor or the up/down arrows next to **Finish** in a workout. Drag a handle
+  or use the arrows and tap **Done**. Save the plan to use the new order in
+  future sessions. Reordering during a workout only changes that session.
 - **Sets:** enter kg and reps, then check off each completed set. For bodyweight
   exercises, log only added weight or enter 0. Decimal points and commas work.
   The last session's numbers are prefilled. Editing a set clears its checkmark.
