@@ -26,8 +26,8 @@ own database. Uninstalling the app removes its local data.
    Keep that identifier for subsequent upgrades. Run `npm run ios` and select
    your phone and signing team.
 4. If signing needs manual setup, open the generated `ios/*.xcworkspace` in
-   Xcode, choose the app target, enable automatic signing and select your team
-   under Signing & Capabilities. Run `npm run ios` again.
+   Xcode, enable automatic signing and select the same team for `SlopGym`
+   and `WorkoutWidget` under Signing & Capabilities. Run `npm run ios` again.
 
 The Release build includes the code and static 3D exercise illustrations. With
 a free personal team, [Apple's signing rules](https://developer.apple.com/support/compare-memberships/)
@@ -41,6 +41,10 @@ dependencies changed, then `npm run ios` and select the phone. For new
 native modules, install the updated pods (`pod install` from `ios/`) before
 building. Install over the existing app to keep its SQLite data. Do not
 uninstall first. Rebuilding can reuse a still-valid signing profile.
+
+When upgrading a 1.2 or earlier checkout, run `npx expo prebuild -p ios`
+to generate the Live Activity extension before building. This can regenerate the
+local Xcode project, so check the signing team for both targets afterwards.
 
 ### Importing Hevy history
 
@@ -83,6 +87,13 @@ converted to kg and cm. CSV files are processed on the device.
   a workout. Set a custom interval in seconds, select Off or use the global
   default. Changes and notes are saved immediately for future sessions.
   The high and low pulley overhead triceps extensions are separate exercises.
+- **Live Activity (standalone iOS app):** the Lock Screen and expanded Dynamic
+  Island show the first unchecked set in workout order. If its fields are blank,
+  `Last` shows the previous set of the same exercise when available. The clock
+  counts down during rest and otherwise shows workout time. iOS can briefly
+  keep `0:00` on screen until it refreshes the activity. Tap to resume the workout.
+  Saving or discarding ends the activity. If disabled, enable Live Activities
+  in iPhone Settings → Apps → Slop Gym. Expo Go and web use the in-app timer.
 - **Progress:** one point represents one workout. The charts show the highest
   weight, total volume (sum of kg × reps) and total reps for checked sets.
   Change compares the last and first observations in the selected range.
@@ -100,6 +111,8 @@ converted to kg and cm. CSV files are processed on the device.
 
 - `App.tsx`, `src/Home.tsx`: navigation, workout log and plans.
 - `src/Session.tsx`: logging, drafts and rest timer.
+- `src/workoutActivity.ts`, `src/liveActivity.ts`, `native/`: next-set selection,
+  ActivityKit sync and the WidgetKit extension generated via the Expo config plugin.
 - `src/database.ts`, `src/migration.ts`: local `forma.db` schema, queries and
   upgrade of legacy Czech exercise names. The database filename is retained
   for existing installations.

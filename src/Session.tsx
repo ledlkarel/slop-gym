@@ -10,6 +10,7 @@ import ExercisePreferences from './ExercisePreferences';
 import Exercises from './Exercises';
 import Progress from './Progress';
 import ReorderExercises from './ReorderExercises';
+import { syncActivity } from './liveActivity';
 
 function Timers({ start, until, skip }: { start: number; until: number; skip: () => void }) {
   const [now, setNow] = useState(Date.now);
@@ -140,6 +141,7 @@ export default function Session({ initial, close }: Props) {
     const next = { ...draft, ...patch };
     saveDraft(db, next);
     setDraft(next);
+    syncActivity(next);
   }
 
   function update(name: string, sets: SetInput[], startRest?: boolean) {
@@ -153,6 +155,7 @@ export default function Session({ initial, close }: Props) {
   function discard() {
     confirmAction('Discard this workout?', 'Discard', () => {
       saveDraft(db, null);
+      syncActivity(null);
       close();
     }, true);
   }
@@ -163,6 +166,7 @@ export default function Session({ initial, close }: Props) {
     confirmAction(`Save workout? Only checked sets will be logged (${count}).`, 'Save', () => {
       try {
         finishWorkout(db, draft);
+        syncActivity(null);
         close();
       } catch {
         notify('Could not save your workout. Please try again.');

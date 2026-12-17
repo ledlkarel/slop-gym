@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
@@ -12,6 +12,7 @@ import PlanEditor from './src/PlanEditor';
 import Exercises from './src/Exercises';
 import Session from './src/Session';
 import Measurements from './src/Measurements';
+import { syncActivity, useWorkoutActivity } from './src/liveActivity';
 
 const tabs = [
   { name: 'Workouts', Icon: Dumbbell },
@@ -31,6 +32,7 @@ function Settings({ back }: { back: () => void }) {
       } catch {
         return notify('Could not reset Slop Gym. Your data was not deleted.');
       }
+      syncActivity(null);
       back();
     }, true, 'This permanently deletes all workouts, drafts, measurements, custom exercises, plans and notes on this device. Starter plans and default settings will be restored. This cannot be undone.');
   }
@@ -73,10 +75,19 @@ function Journal() {
   const [screen, open] = useState<Screen>();
   const back = () => open(undefined);
   const { draft } = settings(db);
+  const resume = useCallback(() => {
+    setTab('Workouts');
+    open('session');
+  }, []);
+  useWorkoutActivity(db, resume);
 
   function start(plan?: Plan) {
     if (draft && plan) return notify('Finish or discard your current workout first.');
-    if (!draft) saveDraft(db, startWorkout(db, plan));
+    if (!draft) {
+      const session = startWorkout(db, plan);
+      saveDraft(db, session);
+      syncActivity(session);
+    }
     open('session');
   }
 

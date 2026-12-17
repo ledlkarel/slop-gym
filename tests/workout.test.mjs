@@ -9,6 +9,7 @@ import {
 import { bestStats, liveStats, newRecords, parseSet, parseMeasurement, movement, entryLabel } from '../src/model.ts';
 import { parseHevy } from '../src/hevy.ts';
 import { previewHevy, saveHevy } from '../src/hevyImport.ts';
+import { workoutActivity } from '../src/workoutActivity.ts';
 
 // Run the phone's SQL in an in-memory Node.js database.
 async function database(t) {
@@ -38,6 +39,44 @@ async function database(t) {
 }
 
 const set = (weight, reps, done = true) => ({ weight, reps, done });
+
+test('Live Activity follows the next unchecked set, skips rest and follows reordered movements', async t => {
+  const db = await database(t);
+  const draft = startWorkout(db, plans(db)[0]);
+  draft.note = 'Private';
+  draft.movements[0].sets = [set('50', '10'), set('52,5', '8', false), set('55', '6')];
+  draft.restUntil = draft.start + 90000;
+  assert.deepEqual(workoutActivity(draft), {
+    start: draft.start, restUntil: draft.restUntil, title: 'Bench press',
+    subtitle: 'Set 2 of 3', detail: '52.5 kg × 8 reps',
+  });
+  draft.movements[0].sets[1] = set('', '', false);
+  assert.equal(workoutActivity(draft).detail, 'Last: 50 kg × 10 reps');
+  draft.restUntil = 0;
+  draft.movements.unshift(movement('Plank', [{ weight: 0, reps: 0, seconds: 45 }]));
+  saveDraft(db, draft);
+  const next = workoutActivity(settings(db).draft);
+  assert.equal(next.restUntil, 0);
+  assert.equal(next.title, 'Plank');
+  assert.equal(next.detail, '45 s');
+  draft.movements[0].sets[0].done = true;
+  assert.equal(workoutActivity(draft).title, 'Bench press');
+});
+
+test('Live Activity handles missing targets, bodyweight, distance and the last rest', async t => {
+  const draft = startWorkout(await database(t));
+  assert.equal(workoutActivity(draft).subtitle, 'Add an exercise');
+  draft.movements = [movement('Chin-up', []), movement('Treadmill', [{ weight: 0, reps: 0, seconds: 120, metres: 500 }])];
+  assert.equal(workoutActivity(draft).detail, '');
+  draft.movements[0].sets[0] = set('0', '12', false);
+  assert.equal(workoutActivity(draft).detail, '12 reps');
+  draft.movements[0].sets[0].done = true;
+  assert.equal(workoutActivity(draft).detail, '120 s · 500 m');
+  draft.movements[1].sets[0].done = true;
+  draft.restUntil = draft.start + 30000;
+  assert.equal(workoutActivity(draft).subtitle, 'All sets complete');
+  assert.equal(workoutActivity(draft).restUntil, draft.restUntil);
+});
 
 const hevyWorkouts = `\uFEFF"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
 "Push, B","2 Jan 2026, 09:00","2 Jan 2026, 09:45","","Bench Press (Barbell)",,"",0,"normal",60,8,,,
