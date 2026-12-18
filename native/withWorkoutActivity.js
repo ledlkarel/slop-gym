@@ -26,6 +26,10 @@ module.exports = config => withXcodeProject(config, config => {
     const ref = { ...shared, uuid: project.generateUuid(), target: target.uuid };
     project.addToPbxBuildFileSection(ref);
     project.addToPbxSourcesBuildPhase(ref);
+  }
+  if (!project.hasFile('RestChime.swift')) {
+    const group = project.findPBXGroupKey({ name: 'WorkoutActivity' });
+    project.addSourceFile('RestChime.swift', { target: app }, group);
     // node-xcode otherwise serializes absent file types as the literal "undefined".
     for (const file of Object.values(objects.PBXFileReference)) {
       if (typeof file === 'object') {

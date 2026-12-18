@@ -8,6 +8,8 @@ final class WorkoutActivity: NSObject {
   private var pending: Task<Void, Never>?
   private var started: Date?
 
+  @MainActor private lazy var chime = RestChime()
+
   @objc static func requiresMainQueueSetup() -> Bool { false }
 
   // React Native calls the module on a serial queue. Keep updates ordered even
@@ -20,6 +22,7 @@ final class WorkoutActivity: NSObject {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         let state = try decoder.decode(WorkoutAttributes.ContentState?.self, from: Data(payload.utf8))
+        chime.sync(until: state?.restUntil)
         try await reconcile(state)
       } catch {
         NSLog("Slop Gym Live Activity: %@", error.localizedDescription)

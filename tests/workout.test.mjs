@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  finishWorkout, history, initialize, previousSets, progress,
+  finishWorkout, history, initialize, lastWorkoutSets, previousSets, progress,
   saveDraft, settings, startWorkout, measurements, recordMeasurements, plans,
   exerciseSettings, saveExerciseSettings, exercises, workoutSets, deleteAllData, savePlan,
 } from '../src/database.ts';
@@ -229,6 +229,52 @@ test('Group progress by exercise and workout, excluding unchecked sets', async t
   db.runSync('DELETE FROM workouts WHERE id = ?', points[1].id);
   assert.equal(previousSets(db, 'Bench press').length, 2);
   assert.equal(progress(db, 'Bench press').length, 1);
+});
+
+test('A five-set plan reuses the last completed fifth set after a four-set workout', async t => {
+  const db = await database(t);
+  const name = 'Bench press';
+  const longer = { name: 'Heavy', items: [{ name, count: 5 }] };
+  const shorter = { name: 'Light', items: [{ name, count: 4 }] };
+  const first = startWorkout(db, longer);
+  first.movements[0].sets = [
+    set('40', '12'), set('50', '10'), set('60', '8'), set('65', '6'), set('67,5', '5'),
+  ];
+  finishWorkout(db, first);
+  const second = startWorkout(db, shorter);
+  assert.equal(second.movements[0].sets.length, 4);
+  const recent = [set('45', '11'), set('55', '9'), set('62', '7'), set('70', '4')];
+  second.movements[0].sets = recent;
+  finishWorkout(db, second);
+
+  assert.equal(lastWorkoutSets(db, name).length, 4);
+  const next = startWorkout(db, longer).movements[0];
+  assert.deepEqual(next.sets, [
+    ...recent.map(s => ({ ...s, done: false })), set('67.5', '5', false),
+  ]);
+  assert.equal(entryLabel(previousSets(db, name)[4]), '67.5 kg × 5');
+  db.runSync('DELETE FROM workouts WHERE id = ?', history(db)[1].id);
+  assert.deepEqual(startWorkout(db, longer).movements[0].sets[4], set('', '', false));
+});
+
+test('Prefill uses workout dates, skips unchecked sets and keeps duration and distance paired', async t => {
+  const db = await database(t);
+  const name = 'Treadmill';
+  const plan = { name: 'Run', items: [{ name, count: 4 }] };
+  const timed = (seconds, metres, done = true) => ({ ...set('0', '0', done), seconds, metres });
+  for (const [start, sets] of [
+    [300, [timed('90', '250'), timed('999', '999', false)]],
+    [100, [timed('10', '20'), timed('20', '40'), timed('30', '60')]],
+    [200, [timed('40', '80'), timed('50', '110')]],
+  ]) {
+    finishWorkout(db, { ...startWorkout(db), start, movements: [{ name, sets }] });
+  }
+  const next = startWorkout(db, plan).movements[0];
+  assert.deepEqual(next.sets.slice(0, 3), [
+    timed('90', '250', false), timed('50', '110', false), timed('30', '60', false),
+  ]);
+  assert.equal(next.sets[3].seconds, '');
+  assert.equal(next.sets[3].metres, '');
 });
 
 test('A failed save preserves the draft and rolls back the workout', async t => {

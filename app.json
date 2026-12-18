@@ -2,7 +2,7 @@
   "expo": {
     "name": "Slop Gym",
     "slug": "slop-gym",
-    "version": "1.3.0",
+    "version": "1.4.3",
     "orientation": "portrait",
     "platforms": [
       "ios",
@@ -11,17 +11,19 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "buildNumber": "4",
+      "buildNumber": "8",
       "bundleIdentifier": "cz.osobni.slopgym",
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
         "NSSupportsLiveActivities": true,
+        "UIBackgroundModes": ["audio"],
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "plugins": [
       "./native/withWorkoutActivity",
+      ["expo-notifications", { "enableRemoteNotifications": false }],
       "expo-sqlite",
       ["expo-splash-screen", { "backgroundColor": "#161719" }]
     ]

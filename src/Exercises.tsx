@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { ChevronRight, Plus, Search } from 'lucide-react-native';
 import { catalog } from './catalog';
 import { addExercise, exercises } from './database';
 import { searchKey } from './model';
 import { Button, Chip, color, Header, IconButton, notify, Page, pressed, ui } from './ui';
-import { illustration } from './illustrations';
+import { Thumbnail } from './ExerciseImage';
 import Progress from './Progress';
 
 type Props = {
@@ -14,13 +14,6 @@ type Props = {
   back: () => void;
   exclude?: string[];
 };
-
-function Thumbnail({ name }: { name: string }) {
-  const source = illustration(name);
-  return source ? (
-    <Image source={source.thumb} style={{ width: 56, height: 56, borderRadius: 10 }} />
-  ) : null;
-}
 
 export default function Exercises({ select, back, exclude = [] }: Props) {
   const db = useSQLiteContext();

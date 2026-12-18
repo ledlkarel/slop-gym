@@ -134,6 +134,25 @@ export function savePlan(db: SQLiteDatabase, plan: Plan) {
 }
 
 export function previousSets(db: SQLiteDatabase, name: string) {
+  // Number completed sets within each workout, then pick the newest row for
+  // each position. A shorter workout only supersedes the positions it has.
+  return db.getAllSync<Entry>(`
+    WITH numbered AS (
+      SELECT workout, weight, reps, seconds, metres,
+        ROW_NUMBER() OVER (PARTITION BY workout ORDER BY id) AS position
+      FROM sets WHERE exercise = ?
+    ), ranked AS (
+      SELECT n.*, ROW_NUMBER() OVER (
+        PARTITION BY position ORDER BY w.start DESC, w.id DESC
+      ) AS recency
+      FROM numbered n JOIN workouts w ON w.id = n.workout
+    )
+    SELECT weight, reps, seconds, metres FROM ranked
+    WHERE recency = 1 ORDER BY position`, name);
+}
+
+// When adding an exercise without a plan, repeat the latest workout's set count.
+export function lastWorkoutSets(db: SQLiteDatabase, name: string) {
   return db.getAllSync<Entry>(`
     SELECT weight, reps, seconds, metres FROM sets WHERE exercise = ? AND workout = (
       SELECT w.id FROM workouts w JOIN sets s ON w.id = s.workout

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ArrowUpRight, Check, ChevronDown, Plus, Timer, Trash2, X } from 'lucide-react-native';
-import { exerciseSettings, finishWorkout, previousSets, progress, saveDraft, settings } from './database';
+import { ArrowUpRight, Check, ChevronDown, Plus, Trash2, X } from 'lucide-react-native';
+import { exerciseSettings, finishWorkout, lastWorkoutSets, previousSets, progress, saveDraft, settings } from './database';
 import { bestStats, clock, completed, entryLabel, kg, liveStats, movement, newRecords, parseSet, setCount } from './model';
 import type { Draft, Movement, SetInput } from './model';
 import { Button, color, confirmAction, IconButton, mono, notify, Page, Records, ui } from './ui';
 import ExercisePreferences from './ExercisePreferences';
+import { Thumbnail } from './ExerciseImage';
 import Exercises from './Exercises';
 import Progress from './Progress';
 import ReorderExercises from './ReorderExercises';
@@ -15,21 +16,39 @@ import { syncActivity } from './liveActivity';
 function Timers({ start, until, skip }: { start: number; until: number; skip: () => void }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 1000);
+    const state = AppState.addEventListener('change', tick);
+    const expiry = until > Date.now() ? setTimeout(tick, until - Date.now()) : undefined;
+    return () => {
+      state.remove();
+      clearInterval(timer);
+      clearTimeout(expiry);
+    };
+  }, [until]);
   const current = Math.max(now, Date.now());
   const resting = until > current;
   return (
-    <View style={[ui.row, ui.grow]}>
-      <Timer size={20} color={color.muted} />
+    <View style={[ui.row, ui.grow, { flexWrap: 'wrap', gap: 12 }]}>
       <View>
-        <Text style={ui.detail}>{resting ? 'Rest' : 'Workout'}</Text>
-        <Text style={[ui.label, { fontVariant: ['tabular-nums'] }]}>
-          {clock(resting ? Math.ceil((until - current) / 1000) : Math.max(0, Math.floor((current - start) / 1000)))}
+        <Text style={ui.detail}>Workout</Text>
+        <Text style={[ui.label, styles.time]}>
+          {clock(Math.max(0, Math.floor((current - start) / 1000)))}
         </Text>
       </View>
-      {resting && <Pressable hitSlop={8} onPress={skip}><Text style={ui.link}>Skip</Text></Pressable>}
+      {resting && (
+        <View style={[ui.row, { gap: 8 }]}>
+          <View>
+            <Text style={ui.detail}>Rest</Text>
+            <Text style={[ui.label, styles.time, { color: color.green }]}>
+              {clock(Math.ceil((until - current) / 1000))}
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" hitSlop={6} onPress={skip}>
+            <Text style={ui.link}>Skip</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -76,6 +95,7 @@ function MovementCard({ item, open, update }: MovementProps) {
     <View style={ui.card}>
       <View style={ui.between}>
         <Pressable style={[ui.row, ui.grow]} hitSlop={8} onPress={open}>
+          <Thumbnail name={item.name} />
           <Text style={[ui.label, { flexShrink: 1 }]}>{item.name}</Text>
           <ArrowUpRight size={16} color={color.muted} />
         </Pressable>
@@ -177,7 +197,7 @@ export default function Session({ initial, close }: Props) {
   if (adding) return (
     <Exercises back={() => setAdding(false)} exclude={draft.movements.map(m => m.name)}
       select={name => {
-        change({ movements: [...draft.movements, movement(name, previousSets(db, name))] });
+        change({ movements: [...draft.movements, movement(name, lastWorkoutSets(db, name))] });
         setAdding(false);
       }} />
   );
@@ -186,7 +206,7 @@ export default function Session({ initial, close }: Props) {
   const volume = done.reduce((sum, set) => sum + set.weight * set.reps, 0);
   return (
     <>
-      <View style={[ui.row, { paddingHorizontal: 16, paddingVertical: 8 }]}>
+      <View style={[ui.row, { paddingHorizontal: 12, paddingVertical: 8, gap: 8 }]}>
         <IconButton icon={ChevronDown} label="Minimize workout" onPress={close} />
         <Timers start={draft.start} until={draft.restUntil} skip={() => change({ restUntil: 0 })} />
         <ReorderExercises compact items={draft.movements} apply={movements => change({ movements })} />
@@ -210,6 +230,7 @@ export default function Session({ initial, close }: Props) {
 }
 
 const styles = StyleSheet.create({
+  time: { fontVariant: ['tabular-nums'] },
   line: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   index: { width: 39, gap: 4, justifyContent: 'space-between' },
   previous: { flex: 1.4 },

@@ -59,6 +59,18 @@ private struct WorkoutPanel: View {
           .font(.caption.weight(.medium))
           .foregroundStyle(.white.opacity(0.75))
         WorkoutClock(context: context)
+        if context.resting {
+          HStack(spacing: 4) {
+            Image(systemName: "stopwatch")
+            Text(context.state.start, style: .timer)
+              .monospacedDigit()
+              .multilineTextAlignment(.trailing)
+              .frame(width: 58)
+          }
+          .font(.caption)
+          .foregroundStyle(.white.opacity(0.8))
+          .accessibilityLabel("Workout time")
+        }
       }
     }
     .foregroundStyle(.white)

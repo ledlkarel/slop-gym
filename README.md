@@ -73,9 +73,13 @@ converted to kg and cm. CSV files are processed on the device.
   editor or the up/down arrows next to **Finish** in a workout. Drag a handle
   or use the arrows and tap **Done**. Save the plan to use the new order in
   future sessions. Reordering during a workout only changes that session.
-- **Sets:** enter kg and reps, then check off each completed set. For bodyweight
+- **Sets:** each exercise with a matching illustration has a thumbnail beside
+  its name. Tap it for the full illustration and history. Enter kg and reps,
+  then check off each completed set. For bodyweight
   exercises, log only added weight or enter 0. Decimal points and commas work.
-  The last session's numbers are prefilled. Editing a set clears its checkmark.
+  Each planned set and its **Previous** value use the last time you completed
+  that set number for the exercise, even in a different plan. Editing a set
+  clears its checkmark.
   Plank uses seconds, walking dumbbell lunges use kg and metres, and
   treadmill and spinning use seconds and/or metres.
 - **Workout log:** open a saved workout to review exercises, sets and records.
@@ -87,6 +91,12 @@ converted to kg and cm. CSV files are processed on the device.
   a workout. Set a custom interval in seconds, select Off or use the global
   default. Changes and notes are saved immediately for future sessions.
   The high and low pulley overhead triceps extensions are separate exercises.
+- **Workout timers:** elapsed workout time stays visible beside the rest
+  countdown. The standalone iOS app plays the end-of-rest chime as media,
+  mixed with your music, even in Silent mode. Adjust media volume or set it
+  to zero to mute the chime. Skip, finishing or discarding cancels the sound;
+  a new rest replaces the old one. Notification permission is only needed for
+  the silent **Rest complete** banner. Tap it to return to the workout.
 - **Live Activity (standalone iOS app):** the Lock Screen and expanded Dynamic
   Island show the first unchecked set in workout order. If its fields are blank,
   `Last` shows the previous set of the same exercise when available. The clock
