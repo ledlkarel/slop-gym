@@ -90,6 +90,11 @@ const months = [
 // Hevy mobile exports local wall time, e.g. "1 Jan 2026, 07:30".
 // Parse explicitly: Hermes and browsers disagree about non-ISO dates.
 function timestamp(raw: string) {
+  // Slop Gym exports UTC including milliseconds, which are part of duplicate keys.
+  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(raw)) {
+    const date = new Date(raw);
+    return Number.isFinite(date.getTime()) && date.toISOString() === raw ? date.getTime() : NaN;
+  }
   const text = searchKey(raw).replace(/[,.\s]+/g, ' ').trim();
   const parts = text.match(/^(.+?)(?:[ t](\d{1,2}):(\d\d)(?::(\d\d))? ?(am|pm)?)?$/);
   if (!parts) return NaN;

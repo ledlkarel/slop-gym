@@ -65,6 +65,22 @@ set types and superset groups are not tracked. Measurements use the
 existing chart categories and average paired sides. Pounds and inches are
 converted to kg and cm. CSV files are processed on the device.
 
+### Exporting CSV files
+
+Open **Workouts → Settings → Export CSV**, choose a category and select
+**Save to Files** or another app in the share sheet. The web preview downloads
+the file directly. Files use UTF-8, comma separators and UTC timestamps.
+
+- **Workouts:** one row per saved set, in workout order, with kg, reps, seconds
+  and kilometres. The current draft is excluded.
+- **Measurements:** one column per metric, in kg or cm.
+- **Plans:** exercise order and set counts for each plan.
+- **Exercises:** the library including custom exercises, notes and rest timers.
+  A blank override uses the default timer; zero means Off.
+
+The workout and measurement CSVs can be read by **Import from Hevy**. Plans
+and exercises are for reference only.
+
 ## Using the app
 
 - **Workouts:** start an empty session or tap play beside a plan. Tap a plan's

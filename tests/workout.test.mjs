@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import Papa from 'papaparse';
 import {
   finishWorkout, history, initialize, lastWorkoutSets, previousSets, progress,
   saveDraft, settings, startWorkout, measurements, recordMeasurements, plans,
@@ -10,6 +11,7 @@ import { bestStats, liveStats, newRecords, parseSet, parseMeasurement, movement,
 import { parseHevy } from '../src/hevy.ts';
 import { previewHevy, saveHevy } from '../src/hevyImport.ts';
 import { workoutActivity } from '../src/workoutActivity.ts';
+import { exportCsv } from '../src/csvExport.ts';
 
 // Run the phone's SQL in an in-memory Node.js database.
 async function database(t) {
@@ -114,6 +116,65 @@ test('Hevy preview is read-only and import preserves repeated sets, dates, prefe
   assert.equal(previewHevy(db, data).duplicates, 2);
   assert.throws(() => saveHevy(db, preview));
   assert.equal(history(db).length, 2);
+});
+
+test('CSV exports saved sets in order and preserves precise dates on reimport', async t => {
+  const db = await database(t);
+  const draft = startWorkout(db);
+  draft.name = 'Čtvrtek, "A"';
+  draft.note = 'First line\nSecond line';
+  draft.start = Date.UTC(2026, 2, 1, 23, 55, 0, 789);
+  draft.movements = [
+    { name: 'Bench press', sets: [set('67,5', '7'), set('90', '4', false), set('67,5', '7')] },
+    { name: 'Treadmill', sets: [{ ...set('0', '0'), seconds: '600', metres: '1234.567' }] },
+  ];
+  saveDraft(db, draft);
+  assert.equal(exportCsv(db, 'workouts'), null);
+  finishWorkout(db, draft);
+  const csv = exportCsv(db, 'workouts');
+  const rows = Papa.parse(csv, { header: true }).data;
+  assert.deepEqual(rows.map(r => [r.exercise_title, r.set_number]), [
+    ['Bench press', '1'], ['Bench press', '2'], ['Treadmill', '1'],
+  ]);
+  const data = parseHevy(csv);
+  assert.equal(data.skipped, 0);
+  assert.equal(previewHevy(db, data).duplicates, 1);
+  const copy = await database(t);
+  saveHevy(copy, previewHevy(copy, data));
+  assert.deepEqual(history(copy), history(db));
+  assert.deepEqual(workoutSets(copy, 1), workoutSets(db, 1));
+});
+
+test('Measurement CSV keeps missing values blank and repeated readings distinct', async t => {
+  const db = await database(t);
+  assert.equal(exportCsv(db, 'measurements'), null);
+  recordMeasurements(db, [
+    { metric: 'Body weight', value: 81.25 }, { metric: 'Waist', value: 91 },
+    { metric: 'Waist', value: 91.5 }, { metric: 'Calf', value: 38 },
+  ]);
+  const csv = exportCsv(db, 'measurements');
+  const rows = Papa.parse(csv, { header: true }).data;
+  assert.deepEqual(rows.map(r => [r.body_weight_kg, r.waist_cm, r.calf_cm]), [
+    ['81.25', '91', ''], ['', '91.5', '38'],
+  ]);
+  assert.equal(previewHevy(db, parseHevy(csv)).duplicates, 4);
+});
+
+test('Plan and exercise CSVs preserve order, custom exercises, notes and disabled timers', async t => {
+  const db = await database(t);
+  const name = 'Přítah, "A"';
+  db.runSync("INSERT INTO exercises VALUES (?, 'Other')", name);
+  saveExerciseSettings(db, name, { rest: 0, note: '=1+2\nCvičit pomalu' });
+  savePlan(db, { name: 'Záda', items: [{ name, count: 4 }, { name: 'Pull-up', count: 3 }] });
+  const plan = Papa.parse(exportCsv(db, 'plans'), { header: true }).data.filter(r => r.title === 'Záda');
+  assert.deepEqual(plan.map(r => [r.position, r.exercise_title, r.sets]), [['1', name, '4'], ['2', 'Pull-up', '3']]);
+  const library = Papa.parse(exportCsv(db, 'exercises'), { header: true }).data;
+  const custom = library.find(r => r.exercise_title === name);
+  assert.equal(custom.notes, "'=1+2\nCvičit pomalu");
+  assert.equal(custom.rest_override_seconds, '0');
+  assert.equal(custom.default_rest_seconds, '90');
+  assert.equal(library.find(r => r.exercise_title === 'Pull-up').rest_override_seconds, '');
+  assert.equal(exerciseSettings(db, name).note, '=1+2\nCvičit pomalu');
 });
 
 test('Deleting all data restores a fresh journal, including after reopening and reimporting', async t => {

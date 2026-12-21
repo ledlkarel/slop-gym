@@ -2,11 +2,12 @@ import { useCallback, useState } from 'react';
 import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
-import { Dumbbell, FileInput, Ruler, Trash2 } from 'lucide-react-native';
+import { Dumbbell, FileInput, FileOutput, Ruler, Trash2 } from 'lucide-react-native';
 import { deleteAllData, initialize, saveDraft, settings, startWorkout } from './src/database';
 import type { Plan, Workout } from './src/model';
 import { Button, Chip, color, confirmAction, Header, notify, Page, pressed, ui } from './src/ui';
 import HevyImport from './src/HevyImportScreen';
+import CsvExportScreen from './src/CsvExportScreen';
 import Home, { WorkoutDetail } from './src/Home';
 import PlanEditor from './src/PlanEditor';
 import Exercises from './src/Exercises';
@@ -22,8 +23,9 @@ const tabs = [
 function Settings({ back }: { back: () => void }) {
   const db = useSQLiteContext();
   const [rest, setRest] = useState(() => settings(db).rest);
-  const [importing, setImporting] = useState(false);
-  if (importing) return <HevyImport back={() => setImporting(false)} />;
+  const [screen, open] = useState<'import' | 'export'>();
+  if (screen === 'import') return <HevyImport back={() => open(undefined)} />;
+  if (screen === 'export') return <CsvExportScreen back={() => open(undefined)} />;
 
   function reset() {
     confirmAction('Delete all Slop Gym data?', 'Delete all data', () => {
@@ -55,7 +57,8 @@ function Settings({ back }: { back: () => void }) {
         Volume is the sum of weight × reps. For bodyweight movements, enter added weight or 0 kg.</Text>
       <View style={{ gap: 10 }}>
         <Text style={ui.label}>Your data</Text>
-        <Button kind="light" label="Import from Hevy" icon={FileInput} onPress={() => setImporting(true)} />
+        <Button kind="light" label="Import from Hevy" icon={FileInput} onPress={() => open('import')} />
+        <Button kind="light" label="Export CSV" icon={FileOutput} onPress={() => open('export')} />
         <Text style={ui.detail}>Data stored locally in SQLite.</Text>
       </View>
       <Pressable accessibilityRole="button" onPress={reset}
